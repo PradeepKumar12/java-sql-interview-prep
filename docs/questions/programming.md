@@ -17,6 +17,19 @@ Expected Concepts: `codePointAt`, `Character.charCount`, `appendCodePoint`, reve
 Expected Time / Space Complexity: O(n) time and O(n) additional space, where n is the UTF-16 length.
 Follow-Up Questions: How does this differ from reversing `char` values? How would you reverse grapheme clusters?
 
+### P114 - Longest Palindromic Substring
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/withoutstream/intermediate/P114_LongestPalindromicSubstring.java`
+Problem Statement: Return the longest contiguous palindromic substring of a non-null Java string. If several longest substrings exist, return the leftmost one. Treat characters as UTF-16 code units.
+Sample Input and Expected Output: `"babad"` -> `"bab"`; `"cbbd"` -> `"bb"`.
+Edge Cases: Null input is rejected; empty input returns `""`; one code unit; all identical code units; multiple longest answers use the leftmost.
+Expected Concepts: Expand-around-center technique, odd and even centers, substring boundaries, deterministic tie-breaking.
+Expected Time / Space Complexity: O(n²) time and O(1) auxiliary space, excluding the returned substring.
+Follow-Up Questions: How would you support Unicode code points instead of UTF-16 code units? Can a linear-time algorithm improve the worst-case bound?
+
 ### Q-PROG-STRING-001 - String Immutability and Method Calls
 Difficulty / Experience: Intermediate (2-5 years)
 Company Type: Both
@@ -43,6 +56,19 @@ Question: A multilingual search feature lowercases and reverses user text by ite
 Key Answer Points: Clarify whether matching is by code point, normalized text, or user-perceived grapheme; avoid treating each UTF-16 code unit as a character; consider Unicode normalization and locale-independent identifier handling; test supplementary characters and combining marks; do not assume code-point reversal preserves grapheme clusters.
 Common Mistakes: Claiming `char` always represents a complete character; applying the process locale to machine identifiers; fixing only the observed emoji.
 Follow-Up Questions: When is `Locale.ROOT` appropriate? What Java APIs or libraries can handle grapheme boundaries?
+
+### P216 - Minimum Window Substring with Multiplicity
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Advanced (5-8 years)
+Company Type: Both
+Files: `src/java8/withoutstream/advanced/P216_MinimumWindowSubstring.java`
+Problem Statement: Return the shortest contiguous substring of `s` containing every character in `t` with at least its multiplicity. Matching is case-sensitive and uses UTF-16 code units. If equal-length windows exist, return the leftmost; return an empty string when no window exists.
+Sample Input and Expected Output: `s = "ADOBECODEBANC"`, `t = "ABC"` -> `"BANC"`; `s = "aab"`, `t = "aa"` -> `"aa"`.
+Edge Cases: Null inputs are rejected; empty `t` returns `""`; empty `s`; `t` longer than `s`; repeated required characters; no valid window; equal-length candidate windows.
+Expected Concepts: Sliding window, frequency counts, multiplicity tracking, shrinking a valid window, tie-breaking.
+Expected Time / Space Complexity: O(|s| + |t|) time and O(u) auxiliary space, where u is the number of distinct required characters.
+Follow-Up Questions: How would the contract change for Unicode code points or case-insensitive matching? How could you return the start and end indices without creating a substring?
 
 ## Array
 
@@ -281,6 +307,19 @@ Expected Concepts: In-place algorithms, shifting, loop invariants.
 Expected Time / Space Complexity: O(n²) worst-case time, O(n) best-case time, and O(1) auxiliary space.
 Follow-Up Questions: Is insertion sort stable? When can it outperform asymptotically faster sorts?
 
+### P217 - Introspective Sort for Integer Arrays
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Advanced (5-8 years)
+Company Type: Product
+Files: `src/java8/withoutstream/advanced/P217_IntrospectiveSort.java`
+Problem Statement: Implement in-place ascending introspective sort for an integer array. Begin with quicksort partitioning, switch to heapsort when the recursion depth exceeds a logarithmic limit, and use insertion sort for small partitions. The result must be correct for all inputs and must not rely on randomized pivots for its worst-case bound.
+Sample Input and Expected Output: `[9, 1, 5, 1, -3, 8]` -> `[-3, 1, 1, 5, 8, 9]`.
+Edge Cases: Null and empty arrays; one element; already sorted or reverse-sorted input; all-equal values; many duplicates; integer minimum and maximum values.
+Expected Concepts: Quicksort partitioning, depth limit, heapsort fallback, insertion-sort cutoff, in-place recursion.
+Expected Time / Space Complexity: O(n log n) worst-case time and O(log n) auxiliary stack space.
+Follow-Up Questions: How would you select the depth limit and small-partition cutoff? How would stability or generic comparators change the design?
+
 ### Q-PROG-SORTING-001 - Stable Sorting of Equal Keys
 Difficulty / Experience: Intermediate (2-5 years)
 Company Type: Both
@@ -379,6 +418,19 @@ Edge Cases: Fewer than two elements; duplicates; negative values; sum overflow; 
 Expected Concepts: Sorted order, converging pointers, overflow-safe comparison.
 Expected Time / Space Complexity: O(n) time and O(1) auxiliary space.
 Follow-Up Questions: How would you return all unique value pairs? How would you solve it for unsorted input?
+
+### P115 - Count Triplets Below a Target
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/withoutstream/intermediate/P115_CountTripletsBelowTarget.java`
+Problem Statement: Given a sorted integer array and a long target, count index triplets `(i, j, k)` with `i < j < k` whose values sum to less than the target. Count distinct index combinations even when values are duplicated. Use a two-pointer scan after fixing the first index. Return the count as a long and throw `ArithmeticException` if it cannot be represented.
+Sample Input and Expected Output: `[-2, 0, 1, 3]`, target `2` -> `2`.
+Edge Cases: Null input is rejected; fewer than three values returns `0`; duplicate values count by index combination; negative values; sums must not overflow int; count overflow throws `ArithmeticException`.
+Expected Concepts: Sorted-array invariant, fixed index with converging pointers, combinatorial counting, overflow-safe arithmetic.
+Expected Time / Space Complexity: O(n²) time and O(1) auxiliary space.
+Follow-Up Questions: How would you count triplets whose sum is exactly the target? How would you adapt the method when the input is not sorted?
 
 ### Q-PROG-TWOPOINTER-001 - Converging Pointers
 Difficulty / Experience: Intermediate (2-5 years)

@@ -7,26 +7,194 @@ Each sub-topic has Basic, Intermediate, and Advanced coverage.
 ### Q-BACKEND-SQL-001 - Relational Query Basics
 Difficulty / Experience: Basic (0-2 years)
 Company Type: Both
-Question: Explain the roles of `SELECT`, `WHERE`, `GROUP BY`, and `HAVING`.
-Key Answer Points: `WHERE` filters rows before grouping; `GROUP BY` forms groups; `HAVING` filters groups; `SELECT` projects output.
-Common Mistakes: Using `HAVING` for every row filter or filtering aggregates in `WHERE`.
-Follow-Up Questions: How does `NULL` affect comparisons?
+Question: Explain the roles of `SELECT`, `WHERE`, `GROUP BY`, and `HAVING`. Using the schema and data below, write one SQL query that returns each department having at least two active employees, with the active-employee count and total salary for that department.
+
+Table schema:
+```sql
+CREATE TABLE employee (
+    employee_id INTEGER PRIMARY KEY,
+    department VARCHAR(30) NOT NULL,
+    salary INTEGER NOT NULL,
+    employment_status VARCHAR(8) NOT NULL
+);
+```
+
+Sample data:
+```sql
+INSERT INTO employee (employee_id, department, salary, employment_status) VALUES
+    (1, 'Engineering', 90000, 'ACTIVE'),
+    (2, 'Engineering', 70000, 'ACTIVE'),
+    (3, 'Sales',       60000, 'ACTIVE'),
+    (4, 'Sales',       70000, 'ACTIVE'),
+    (5, 'HR',          50000, 'ACTIVE'),
+    (6, 'Engineering', 55000, 'INACTIVE');
+```
+
+Exact SQL query task:
+```sql
+SELECT
+    department,
+    COUNT(*) AS employee_count,
+    SUM(salary) AS total_salary
+FROM employee
+WHERE employment_status = 'ACTIVE'
+GROUP BY department
+HAVING COUNT(*) >= 2
+ORDER BY department;
+```
+
+Expected Output: not verified
+
+| department | employee_count | total_salary |
+| --- | ---: | ---: |
+| Engineering | 2 | 160000 |
+| Sales | 2 | 130000 |
+
+Key Answer Points: `WHERE employment_status = 'ACTIVE'` filters inactive and active rows before grouping, so `Engineering` totals do not include employee 6; `GROUP BY department` creates one group per department; aggregate expressions calculate the count and salary sum for each group; `HAVING COUNT(*) >= 2` filters groups after aggregation; `SELECT` projects `department`, `employee_count`, and `total_salary`; `ORDER BY department` makes the two output rows deterministic. SQL clause execution generally follows filtering, grouping, aggregate calculation, group filtering, projection, and ordering.
+Common Mistakes: Using `HAVING` to test `employment_status`, filtering aggregate counts in `WHERE`, using the aggregate aliases in `WHERE`, or forgetting that `HAVING` is evaluated after `GROUP BY`.
+Follow-Up Questions: How does `NULL` affect comparisons and aggregate functions, and how would the query change if you also needed to include departments with no active employees?
 
 ### Q-BACKEND-SQL-002 - Join and Index Choice
 Difficulty / Experience: Intermediate (2-5 years)
 Company Type: Both
 Question: A query joining orders to customers is slow. What would you inspect before adding an index?
-Key Answer Points: Examine the execution plan, cardinality, predicates, join keys, existing indexes, data distribution, and write cost; verify the query returns correct rows.
-Common Mistakes: Indexing every referenced column without measuring.
-Follow-Up Questions: When can a composite index help?
+
+Table Schema:
+
+```sql
+CREATE TABLE customers (
+    customer_id   INTEGER PRIMARY KEY,
+    customer_name VARCHAR(100) NOT NULL,
+    customer_status VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE orders (
+    order_id     INTEGER PRIMARY KEY,
+    customer_id  INTEGER NOT NULL,
+    order_status VARCHAR(20) NOT NULL,
+    order_amount DECIMAL(10, 2) NOT NULL,
+    order_date   DATE NOT NULL,
+    CONSTRAINT fk_orders_customer
+        FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+);
+```
+
+Sample Data:
+
+```text
+customers
+customer_id | customer_name | customer_status
+1           | Acme          | ACTIVE
+2           | Northwind     | ACTIVE
+3           | Globex        | INACTIVE
+
+orders
+order_id | customer_id | order_status | order_amount | order_date
+101      | 1           | PAID         | 250.00       | 2026-11-02
+102      | 1           | OPEN         | 75.00        | 2026-11-10
+103      | 2           | PAID         | 500.00       | 2026-11-12
+104      | 2           | CANCELLED    | 20.00        | 2026-10-01
+105      | 3           | PAID         | 100.00       | 2026-11-15
+```
+
+Exact SQL Query Task: Write one query that returns each customer's `customer_id`, `customer_name`, the number of `PAID` orders, and the sum of `order_amount` for `PAID` orders dated on or after `2026-11-01`. Include only customers that have at least one matching paid order. Return the rows ordered by `customer_name`, ascending.
+
+```sql
+SELECT c.customer_id,
+       c.customer_name,
+       COUNT(o.order_id) AS paid_order_count,
+       SUM(o.order_amount) AS paid_order_total
+FROM customers c
+JOIN orders o
+  ON o.customer_id = c.customer_id
+WHERE o.order_status = 'PAID'
+  AND o.order_date >= DATE '2026-11-01'
+GROUP BY c.customer_id, c.customer_name
+ORDER BY c.customer_name ASC;
+```
+
+Expected Output: not verified
+
+| customer_id | customer_name | paid_order_count | paid_order_total |
+| ---: | --- | ---: | ---: |
+| 1 | Acme | 1 | 250.00 |
+| 3 | Globex | 1 | 100.00 |
+| 2 | Northwind | 1 | 500.00 |
+
+Key Answer Points: Inspect the actual execution plan and estimated versus actual row counts, predicate selectivity, join method and join order, whether the join key columns are indexed, existing index definitions and data distribution, and the likely cost of reads and writes; check whether a targeted composite or covering index matches the filter and join pattern; confirm that the proposed change preserves the correct result, does not over-index the table, and improves the measured workload rather than just changing the plan. In this example, `orders(customer_id)`, plus an index strategy involving `order_status` and `order_date` if those predicates are selective, could be considered for the join and filtering pattern.
+Common Mistakes: Indexing every referenced column, ignoring existing indexes or execution-plan cardinality estimates, evaluating an index only on unrepresentative data, choosing a large covering index for low-cardinality filters, forgetting foreign-key and write costs, or failing to verify the result set.
+Follow-Up Questions: When can a composite index help, and how would you use a baseline, `EXPLAIN` or `EXPLAIN ANALYZE`, and a representative workload to decide whether the index is beneficial?
 
 ### Q-BACKEND-SQL-003 - Production Query Regression
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Product
 Question: A report query times out after data growth while OLTP writes slow down after new indexes were added. How would you balance read performance and write cost?
-Key Answer Points: Measure plans and workload; use targeted or covering indexes where beneficial; consider pagination, pre-aggregation, and workload separation; roll out changes with monitoring and rollback.
-Common Mistakes: Optimizing one query without considering write amplification and lock impact.
-Follow-Up Questions: When is a materialized view appropriate?
+
+Table Schema:
+
+```sql
+CREATE TABLE customers (
+    customer_id     INTEGER PRIMARY KEY,
+    customer_name   VARCHAR(100) NOT NULL,
+    customer_status VARCHAR(20) NOT NULL
+);
+
+CREATE TABLE orders (
+    order_id     INTEGER PRIMARY KEY,
+    customer_id  INTEGER NOT NULL,
+    order_status VARCHAR(20) NOT NULL,
+    order_amount DECIMAL(10, 2) NOT NULL,
+    order_date   DATE NOT NULL,
+    CONSTRAINT fk_orders_customer
+        FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+);
+```
+
+Sample Data:
+
+```text
+customers
+customer_id | customer_name | customer_status
+1           | Acme          | ACTIVE
+2           | Northwind     | ACTIVE
+3           | Globex        | INACTIVE
+
+orders
+order_id | customer_id | order_status | order_amount | order_date
+101      | 1           | PAID         | 250.00       | 2026-11-02
+102      | 1           | OPEN         | 75.00        | 2026-11-10
+103      | 2           | PAID         | 500.00       | 2026-11-12
+104      | 2           | CANCELLED    | 20.00        | 2026-10-01
+105      | 3           | PAID         | 100.00       | 2026-11-15
+```
+
+Exact SQL Query Task: Write one query that reports, for active customers only, the daily `PAID` order count and `PAID` order amount for November 2026. Return one row per matching `order_date`, with columns `order_date`, `paid_order_count`, and `paid_order_amount`, ordered by `order_date` ascending.
+
+```sql
+SELECT o.order_date,
+       COUNT(*) AS paid_order_count,
+       SUM(o.order_amount) AS paid_order_amount
+FROM customers c
+JOIN orders o
+  ON o.customer_id = c.customer_id
+WHERE c.customer_status = 'ACTIVE'
+  AND o.order_status = 'PAID'
+  AND o.order_date >= DATE '2026-11-01'
+  AND o.order_date <  DATE '2026-12-01'
+GROUP BY o.order_date
+ORDER BY o.order_date ASC;
+```
+
+Expected Output: not verified
+
+| order_date | paid_order_count | paid_order_amount |
+| --- | ---: | ---: |
+| 2026-11-02 | 1 | 250.00 |
+| 2026-11-12 | 1 | 500.00 |
+
+Key Answer Points: Capture baseline latency and throughput for both the report workload and OLTP writes, inspect the actual execution plan and estimated versus actual row counts, identify the most selective predicate and join path, and verify that existing indexes support `orders.customer_id` and the report date/status filters. Consider a targeted composite or covering index only after testing, such as a date/status pattern that matches the production distribution, plus the customer join key when needed; consider excluding low-value indexes, partitioning or archiving old orders, pagination or a bounded reporting window, pre-aggregated daily totals, a read replica or workload queue, and avoiding expensive work in the OLTP transaction. Roll out one change at a time with a representative workload, lock/write-overhead measurements, monitoring, an index-usage check, and a rollback plan. Preserve the exact result set and use a materialized view or pre-aggregation only when the required freshness allows it.
+Common Mistakes: Optimizing only the report, indexing every filter column, assuming a covering index is always faster, ignoring index-maintenance write and lock cost, testing on a table with unrepresentative data distribution, using a wide date range or loading all rows to the application, or deploying a schema change without rollback and monitoring.
+Follow-Up Questions: What freshness and consistency guarantees would determine whether to use a read replica, a materialized view, or pre-aggregated daily totals, and how would you measure whether each index is used without exceeding write-budget limits?
 
 ## JDBC
 
@@ -268,25 +436,433 @@ Follow-Up Questions: How can a strangler migration reduce risk?
 Difficulty / Experience: Basic (0-2 years)
 Company Type: Both
 Question: Explain topics, partitions, offsets, and consumer groups.
-Key Answer Points: Topics contain partitioned logs; offsets identify positions; consumer groups divide partition work among consumers while tracking progress.
-Common Mistakes: Assuming Kafka messages are removed immediately after consumption.
-Follow-Up Questions: What limits parallelism within a consumer group?
+Educational context: Replace the generic bootstrap, topic, and group values below with deployment-specific values. These snippets require only the Kafka client library and no credentials, authentication configuration, or external service. They are intentionally small and demonstrate the terminology from the question.
+
+Java producer example — code not verified:
+
+```java
+import java.util.Properties;
+import java.util.concurrent.Future;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.serialization.StringSerializer;
+
+public class KafkaOrderProducerExample {
+    public static void main(String[] args) throws Exception {
+        Properties properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "broker-host.example:9092"); // Generic placeholder
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+
+        // Educational durability settings: keep these for demonstration,
+        // but tune request and retry behavior for production requirements.
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        properties.put(ProducerConfig.RETRIES_CONFIG, 3);
+
+        try (KafkaProducer<String, String> producer =
+                     new KafkaProducer<>(properties)) {
+            // The key chooses a partition consistently: order-101 data remains
+            // ordered for that key within a partition.
+            ProducerRecord<String, String> event = new ProducerRecord<>(
+                    "orders-topic", // Generic placeholder
+                    "order-101",
+                    "{\"orderId\":\"order-101\",\"status\":\"CREATED\"}");
+
+            Future<RecordMetadata> result = producer.send(event);
+            RecordMetadata metadata = result.get(); // Wait only for teaching clarity
+            System.out.println("topic=" + metadata.topic()
+                    + ", partition=" + metadata.partition()
+                    + ", offset=" + metadata.offset());
+        }
+    }
+}
+```
+
+Java consumer example — code not verified:
+
+```java
+import java.time.Duration;
+import java.util.Collections;
+import java.util.Properties;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+
+public class KafkaOrderConsumerExample {
+    public static void main(String[] args) {
+        Properties properties = new Properties();
+        properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "broker-host.example:9092"); // Generic placeholder
+        properties.put(ConsumerConfig.GROUP_ID_CONFIG,
+                "orders-consumer-group"); // Generic placeholder
+        properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        properties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+
+        try (KafkaConsumer<String, String> consumer =
+                     new KafkaConsumer<>(properties)) {
+            consumer.subscribe(Collections.singletonList("orders-topic"));
+
+            while (true) {
+                ConsumerRecords<String, String> records =
+                        consumer.poll(Duration.ofMillis(100));
+
+                for (ConsumerRecord<String, String> record : records) {
+                    System.out.println("topic=" + record.topic()
+                            + ", partition=" + record.partition()
+                            + ", offset=" + record.offset()
+                            + ", key=" + record.key()
+                            + ", value=" + record.value());
+                    // In a real application, perform the business side effect here.
+                }
+
+                if (!records.isEmpty()) {
+                    // Commit only after the polled records have been processed.
+                    // This is illustrative and helps explain offsets; commit policy
+                    // may differ in a real application (including retries and idempotency).
+                    consumer.commitSync();
+                }
+            }
+        }
+    }
+}
+```
+
+Key Answer Points: A topic is a logical stream of events, and a topic is split into partitions that are append-only ordered logs; a partition stores an offset for each record, so an offset identifies a record position, not a count of currently retained messages. Partition leadership and the key may affect placement, while a record key helps route related events to the same partition. A consumer group is a set of cooperative consumers for a topic; the group assigns partitions to members and tracks committed offsets so processing can resume or be redistributed. The producer example sends a keyed order event and prints its topic, partition, and offset; the consumer example belongs to one consumer group, polls the same topic, prints those partition and offset values, and commits positions only after processing its batch. Retention and compaction are broker policies and consume independently of the committed group offset.
+Common Mistakes: Assuming Kafka messages are removed immediately after consumption, assuming offsets are global across a topic instead of per partition, assuming a consumer group provides more parallelism than the topic has partitions, or assuming manual and automatic offset commits have identical failure and retry behavior.
+Follow-Up Questions: What limits parallelism within a consumer group, and how would rebalance, duplicate delivery, or a crash after processing before committing affect correctness?
 
 ### Q-BACKEND-KAFKA-002 - Delivery and Idempotency
 Difficulty / Experience: Intermediate (2-5 years)
 Company Type: Both
 Question: Why can a consumer process a message more than once, and how should business effects remain safe?
-Key Answer Points: Retries and commit timing can cause redelivery; make handlers idempotent or deduplicate by stable event ID; coordinate database updates and offsets carefully.
-Common Mistakes: Claiming exactly-once broker semantics automatically make external side effects exactly once.
-Follow-Up Questions: What is the outbox pattern?
+Java producer example — code not verified:
+
+```java
+import java.util.Properties;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringSerializer;
+
+public class IdempotentOrderProducerExample {
+    public static void main(String[] args) throws Exception {
+        Properties properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "broker-host.example:9092"); // Generic placeholder
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        properties.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        properties.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
+        properties.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 5);
+
+        // A transactional example: use a stable, unique transactional.id per
+        // application instance or deployment and provide a real broker endpoint.
+        properties.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG,
+                "order-producer-instance-placeholder");
+
+        try (KafkaProducer<String, String> producer =
+                     new KafkaProducer<>(properties)) {
+            producer.initTransactions();
+            producer.beginTransaction();
+            try {
+                String eventId = "order-event-101"; // Stable business event ID
+                ProducerRecord<String, String> event = new ProducerRecord<>(
+                        "orders-topic", // Generic placeholder
+                        eventId,
+                        "{\"orderId\":\"order-101\",\"status\":\"CREATED\"}");
+
+                producer.send(event).get();
+                producer.commitTransaction();
+            } catch (Exception failure) {
+                producer.abortTransaction();
+                throw failure;
+            }
+        }
+    }
+}
+```
+
+Java transactional consumer example — code not verified:
+
+```java
+import java.time.Duration;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+
+public class TransactionalOrderConsumerExample {
+    public static void main(String[] args) {
+        Properties producerProperties = new Properties();
+        producerProperties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "broker-host.example:9092"); // Generic placeholder
+        producerProperties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        producerProperties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        producerProperties.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        producerProperties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producerProperties.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG,
+                "order-consumer-instance-placeholder");
+
+        Properties consumerProperties = new Properties();
+        consumerProperties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "broker-host.example:9092"); // Generic placeholder
+        consumerProperties.put(ConsumerConfig.GROUP_ID_CONFIG,
+                "order-processors"); // Generic placeholder
+        consumerProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        consumerProperties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        consumerProperties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        consumerProperties.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed");
+        consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+
+        try (KafkaConsumer<String, String> consumer =
+                     new KafkaConsumer<>(consumerProperties);
+             KafkaProducer<String, String> producer =
+                     new KafkaProducer<>(producerProperties)) {
+            producer.initTransactions();
+            consumer.subscribe(Collections.singletonList("orders-topic"));
+
+            while (true) {
+                ConsumerRecords<String, String> records =
+                        consumer.poll(Duration.ofMillis(100));
+
+                if (records.isEmpty()) {
+                    continue;
+                }
+
+                producer.beginTransaction();
+                try {
+                    Map<TopicPartition, OffsetAndMetadata> offsets = new HashMap<>();
+                    for (ConsumerRecord<String, String> record : records) {
+                        String stableEventId = record.key();
+                        // Before an external side effect, check/insert stableEventId
+                        // in a database uniqueness table (for example, processed_events).
+                        // Use the same transaction as the business update when possible.
+                        ProducerRecord<String, String> output =
+                                new ProducerRecord<>(
+                                        "processed-orders-topic",
+                                        stableEventId,
+                                        "processed:" + record.value());
+                        producer.send(output);
+
+                        offsets.put(
+                                new TopicPartition(record.topic(), record.partition()),
+                                new OffsetAndMetadata(record.offset() + 1));
+                    }
+                    producer.sendOffsetsToTransaction(
+                            offsets,
+                            consumer.groupMetadata());
+                    producer.commitTransaction();
+                } catch (Exception failure) {
+                    producer.abortTransaction();
+                    // Retry or route the record to a dead-letter topic/queue
+                    // according to the application's retry policy.
+                }
+            }
+        }
+    }
+}
+```
+
+Key Answer Points: Producer retries can repeat a broker write, and crash windows around processing or offset commits can make an event appear again even though no duplicate broker record was created; disabling auto-commit alone is not enough, because committing an offset must happen only after processing has completed or is recoverably represented. Idempotent producer configuration prevents broker retries for the same producer session from creating duplicate Kafka records, while `acks=all` requires acknowledgement by the configured in-sync replicas. A transactional producer can atomically publish multiple Kafka records and, from a Kafka consumer, commit the consumed offsets with the output records; `read_committed` hides uncommitted transactions to a Kafka consumer. Kafka transactions protect Kafka-to-Kafka processing but do not atomically include a separate database or external payment provider. Make database or external effects safe by using a stable event ID with a unique constraint/deduplication table, an inbox/outbox record, or the provider's own idempotency key, and coordinate the database update and deduplication record in the same local transaction. On failure, retry, skip only after a documented terminal-error policy, or send to a dead-letter topic; replay from retained offsets or republish for recovery only after checking idempotency.
+Common Mistakes: Claiming exactly-once broker semantics automatically make external side effects exactly once; committing offsets before the handler finishes; using a generated retry key instead of the stable business event ID; relying only on an application memory cache for deduplication; reusing or omitting a transactional ID; assuming `read_committed` repairs a non-idempotent handler; or holding a database transaction while a Kafka transaction or remote call waits indefinitely.
+Follow-Up Questions: What is the outbox pattern, how would you make deduplication durable across consumer restarts, and which offsets and records must be visible in a Kafka transaction for a read-process-write workflow?
 
 ### Q-BACKEND-KAFKA-003 - Consumer Lag Incident
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Product
 Question: Consumer lag rises after a deployment while broker health is normal. How would you triage and recover without causing duplicate side effects or overload?
-Key Answer Points: Compare production rate and processing throughput; inspect partition skew, errors, rebalances, downstream latency, and deployment changes; scale within partition limits; control replay and idempotency.
-Common Mistakes: Adding consumers beyond partition count or replaying blindly.
-Follow-Up Questions: How do poison messages affect a partition?
+
+Java producer example (`not verified`): Use the stable business key as the Kafka key so records for the same entity remain on the same partition and are consumed in key-preserving order. An explicit partition should be used only for a deliberate routing requirement; it bypasses normal key-based partition selection.
+
+```java
+import java.util.Properties;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringSerializer;
+
+public class LagAwareProducer {
+    public static void main(String[] args) throws Exception {
+        Properties properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "<BROKER_ADDRESSES>");
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        properties.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        properties.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
+
+        String topic = "<ORDERS_TOPIC>";
+        try (KafkaProducer<String, String> producer =
+                     new KafkaProducer<>(properties)) {
+            String accountId = "<STABLE_ACCOUNT_ID>";
+            String eventJson = "<EVENT_JSON>";
+
+            // Records with the same accountId use the same partition.
+            ProducerRecord<String, String> record =
+                    new ProducerRecord<>(topic, accountId, eventJson);
+            producer.send(record).get();
+        }
+    }
+}
+```
+
+Java consumer example (`not verified`): Commit offsets only after processing and lag-control checks succeed. The loop processes each partition sequentially, tracks the next offset, and sends a documented poison record to a dead-letter topic rather than repeatedly blocking that partition.
+
+```java
+import java.time.Duration;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+
+public class LagAwareConsumer {
+    public static void main(String[] args) {
+        Properties consumerProperties = new Properties();
+        consumerProperties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "<BROKER_ADDRESSES>");
+        consumerProperties.put(ConsumerConfig.GROUP_ID_CONFIG,
+                "<CONSUMER_GROUP>");
+        consumerProperties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        consumerProperties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class.getName());
+        consumerProperties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+        consumerProperties.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
+        consumerProperties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+
+        Properties producerProperties = new Properties();
+        producerProperties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                "<BROKER_ADDRESSES>");
+        producerProperties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        producerProperties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class.getName());
+        producerProperties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producerProperties.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+
+        try (KafkaConsumer<String, String> consumer =
+                     new KafkaConsumer<>(consumerProperties);
+             KafkaProducer<String, String> deadLetterProducer =
+                     new KafkaProducer<>(producerProperties)) {
+            consumer.subscribe(Collections.singletonList("<ORDERS_TOPIC>"));
+
+            while (!Thread.currentThread().isInterrupted()) {
+                ConsumerRecords<String, String> batch =
+                        consumer.poll(Duration.ofMillis(100));
+                Map<TopicPartition, OffsetAndMetadata> offsets = new HashMap<>();
+
+                for (TopicPartition partition : batch.partitions()) {
+                    long nextOffset = -1;
+                    ConsumerRecord<String, String> failed = null;
+                    try {
+                        for (ConsumerRecord<String, String> record :
+                                batch.records(partition)) {
+                            failed = record;
+                            // Preserve key order; do not parallelize side effects
+                            // for one key unless the downstream is demonstrated
+                            // to be safe.
+                            processDownstream(record.key(), record.value());
+                            nextOffset = record.offset() + 1;
+                        }
+                    } catch (RuntimeException transientOrPoison) {
+                        // If the exception is terminal, publish the failed record
+                        // to a dead-letter topic and commit past it. Otherwise,
+                        // pause the partition and retry without committing.
+                        boolean isTerminalPoison = classifyAsTerminal(
+                                transientOrPoison);
+                        if (isTerminalPoison) {
+                            if (failed != null) {
+                                deadLetterProducer.send(new ProducerRecord<>(
+                                        "<ORDERS_DLT_TOPIC>",
+                                        failed.key(),
+                                        failed.value())).get();
+                            }
+                            offsets.put(partition,
+                                    new OffsetAndMetadata(failed.offset() + 1));
+                        } else {
+                            if (nextOffset >= 0) {
+                                offsets.put(partition,
+                                        new OffsetAndMetadata(nextOffset));
+                            }
+                            consumer.pause(Collections.singleton(partition));
+                            try {
+                                Thread.sleep(250);
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                            }
+                            consumer.resume(Collections.singleton(partition));
+                        }
+                    }
+                }
+                if (!offsets.isEmpty()) {
+                    consumer.commitSync(offsets);
+                }
+            }
+        } catch (Exception configurationOrDeliveryFailure) {
+            throw new IllegalStateException(
+                    "Consumer stopped before a safe offset commit",
+                    configurationOrDeliveryFailure);
+        }
+    }
+
+    private static void processDownstream(String key, String value) {
+        // Replace with a stable-event-ID deduplicated business operation.
+    }
+
+    private static boolean classifyAsTerminal(RuntimeException failure) {
+        // Replace with an explicit application classification policy.
+        return false;
+    }
+}
+```
+
+Key Answer Points: Compare producer throughput and consumer processed-throughput per partition, not only total lag; use consumer-group lag by partition and identify hot partitions, skewed keys, rebalances, processing exceptions, downstream saturation, and deployment changes. Kafka orders records within a partition, not across partitions; a stable key routes each entity to one partition and preserves its sequence unless the key or partition count changes. Partition count is the maximum concurrency for one key-preserving consumer group, so scaling beyond available partitions adds idle consumers. Add partitions with care because changing partition counts for existing keys can alter future key placement, and increase capacity by lowering poll/processing work or scaling only after measuring hot partitions and downstream limits. Commit offsets only after the local side effect or an explicit recovery record is durably represented, and use stable event or business IDs plus downstream idempotency for replay safety. Rate-limit polls and processing, pause overloaded partitions temporarily, and reroute only terminal poison messages to a dead-letter topic; retry transient failures without advancing the offset.
+Common Mistakes: Adding consumers beyond partition count, replaying offsets blindly, relying on auto-commit, parallelizing records with the same key or partition without preserving required order, increasing partition count without measuring key skew or considering routing changes, pausing one partition but failing to resume it, or treating a dead-lettered record as successfully processed before its recovery is documented.
+Follow-Up Questions: How do poison messages affect a partition, how would you monitor lag and skew independently, and what deployment-time partition or key strategy would preserve required ordering while allowing controlled scaling?
 
 ## Redis
 

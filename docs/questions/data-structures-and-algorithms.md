@@ -55,6 +55,19 @@ Key Answer Points: Inspect link mutations and concurrency ownership; detect cycl
 Common Mistakes: Using value equality when node identity is required; assuming cycle detection alone fixes concurrent mutation; adding locking without identifying the ownership contract.
 Follow-Up Questions: What are the time and space trade-offs of the two detection approaches? Why can a lock-free list require more than pointer reversal?
 
+### P214 - Clone a Linked List with Random Pointers
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Advanced (5-8 years)
+Company Type: Both
+Files: `src/java8/withoutstream/advanced/P214_CloneRandomPointerList.java`
+Problem Statement: Deep-copy a singly linked list whose nodes each have `next` and `random` references. The `next` chain is acyclic; each `random` reference is either null or points to a node in that chain. Return the cloned head without retaining any reference to an original node.
+Sample Input and Expected Output: Nodes `A -> B -> C` with random links `A -> C`, `B -> B`, `C -> null` -> an independent `A' -> B' -> C'` list with random links `A' -> C'`, `B' -> B'`, `C' -> null`.
+Edge Cases: Null head; one node; null random pointers; self-random pointers; several nodes targeting the same node; values may repeat; verify all cloned links point only to cloned nodes.
+Expected Concepts: Node identity, deep copying, identity-based mapping, two-pass reference reconstruction.
+Expected Time / Space Complexity: O(n) time and O(n) auxiliary space.
+Follow-Up Questions: How can the clone be built with O(1) auxiliary space by interleaving nodes? What constraints make interleaving unsafe?
+
 ## Stack
 
 ### P012 - Validate Balanced Brackets
@@ -132,6 +145,19 @@ Question: Producers can enqueue work faster than consumers process it, causing m
 Key Answer Points: Measure producer/consumer rates and queue age; use bounded capacity; define whether producers block, reject, shed, or persist work; size from latency and throughput objectives; expose saturation metrics; consider retries, ordering, and poison messages.
 Common Mistakes: Using an unbounded queue as a reliability strategy; dropping work silently; increasing consumers without checking downstream capacity.
 Follow-Up Questions: How would you implement graceful shutdown? What are the implications of retrying a task that may have partially completed?
+
+### P215 - Implement a Bounded Blocking Queue
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Advanced (5-8 years)
+Company Type: Both
+Files: `src/java8/withoutstream/advanced/P215_BoundedBlockingQueue.java`
+Problem Statement: Implement a thread-safe FIFO queue of positive fixed capacity with `put` and `take` operations. `put` must block while full and `take` must block while empty; both must re-check their conditions after waking and propagate interruption without losing or duplicating an item. No shutdown operation is required.
+Sample Input and Expected Output: Capacity `2`; put `A`, put `B`, take, put `C`, take, take -> `A`, `B`, `C` in that order.
+Edge Cases: Non-positive capacity is rejected; null elements are rejected; a consumer waits on an empty queue; a producer waits on a full queue; interruption while waiting propagates `InterruptedException`; multiple producers and consumers must not lose or duplicate elements.
+Expected Concepts: Mutual exclusion, condition variables, `while`-guarded waits, signaling, FIFO invariants, interruptible blocking.
+Expected Time / Space Complexity: O(1) work per successful queue operation, excluding time spent waiting; O(capacity) storage.
+Follow-Up Questions: How would you add close/shutdown semantics while allowing consumers to drain queued items? When is fair lock acquisition worth its throughput cost?
 
 ## Tree
 
@@ -221,6 +247,19 @@ Question: A build service stores task dependencies. New edges can introduce cycl
 Key Answer Points: Define edge direction and dependency semantics; validate acyclicity when adding edges or detect cycles during scheduling; use topological ordering; synchronize graph updates with scheduling snapshots; handle missing nodes and failures; test cycles and concurrent changes.
 Common Mistakes: Confusing edge direction; treating BFS order as a topological order; validating once while permitting uncoordinated mutations.
 Follow-Up Questions: How do DFS coloring and Kahn's algorithm detect cycles? How might incremental updates avoid recomputing the entire order?
+
+### P116 - Topological Ordering with Cycle Detection
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/withoutstream/intermediate/P116_TopologicalOrdering.java`
+Problem Statement: Given `n` vertices labeled `0` through `n-1` and directed prerequisite edges, return a valid topological order. Among currently available vertices, always choose the smallest label so the result is deterministic. Return an empty `Optional` if the graph contains a cycle. Duplicate edges have no effect.
+Sample Input and Expected Output: `n = 4`, edges `[(0,1), (0,2), (1,3), (2,3)]` -> `[0, 1, 2, 3]`.
+Edge Cases: Zero vertices returns an empty order; null inputs are rejected; invalid vertex labels are rejected; disconnected vertices are included; duplicate edges; self-loop or longer cycle returns empty.
+Expected Concepts: Directed adjacency list, indegrees, Kahn's algorithm, min-priority queue, cycle detection.
+Expected Time / Space Complexity: O((V + E) log V) time and O(V + E) space.
+Follow-Up Questions: How would you enumerate all valid topological orders? How would you report a concrete cycle rather than only detecting one?
 
 ## Heap
 
@@ -362,6 +401,19 @@ Edge Cases: Amount zero; no denominations; invalid non-positive denomination; un
 Expected Concepts: State definition, recurrence, bottom-up tabulation.
 Expected Time / Space Complexity: O(amount × number of denominations) time and O(amount) space.
 Follow-Up Questions: How would you reconstruct the selected coins? How does bounded coin supply change the recurrence?
+
+### P117 - Reconstruct a Longest Increasing Subsequence
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/withoutstream/intermediate/P117_LongestIncreasingSubsequence.java`
+Problem Statement: Return one longest strictly increasing subsequence of an integer array, preserving the original order. The returned values need not be unique when multiple longest subsequences exist, but must be a subsequence of the input.
+Sample Input and Expected Output: `[10, 9, 2, 5, 3, 7, 101, 18]` -> one valid answer is `[2, 3, 7, 18]`.
+Edge Cases: Null input is rejected; empty input returns an empty list; one element; duplicates do not extend a strictly increasing subsequence; all-decreasing input; multiple optimal answers.
+Expected Concepts: Patience-sorting tails, binary search, predecessor indices, reconstruction.
+Expected Time / Space Complexity: O(n log n) time and O(n) auxiliary space.
+Follow-Up Questions: How would you count the number of longest subsequences? What changes for a non-decreasing subsequence?
 
 ### Q-DSA-DP-001 - Memoized Fibonacci Evaluation
 Difficulty / Experience: Intermediate (2-5 years)
