@@ -596,13 +596,13 @@ Common Mistakes: Applying a wrong partition balance for odd totals; overflowing 
 Follow-Up Questions: How would k-th element selection generalize this partition search? How should the contract represent non-finite or decimal values?
 
 ### P211 - Evaluate an Arithmetic Expression with Parentheses
-Status: In Progress
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Both
 Files: `src/java8/withoutstream/advanced/P211_ArithmeticExpressionParser.java`
 Problem Statement: Recursively evaluate a string containing non-negative integer literals, `+`, `-`, `*`, parentheses, and whitespace, returning an exact integer result or an explicit parse/evaluation error.
-Sample Input and Expected Output: `"2*(3+(4-1))*2"` -> `36`; `"10-2*3"` -> `4`.
+Sample Input and Expected Output: `"2*(3+(4-1))*2"` -> `24`; `"10-2*3"` -> `4`.
 Edge Cases: Null or empty expression; unmatched parentheses; consecutive or trailing operators; division is not supported; integer overflow; unary signs beyond the defined contract.
 Expected Concepts: Recursive descent, precedence levels, expression grammar, explicit bounds and overflow handling.
 Expected Time / Space Complexity: O(n) time and O(n) stack space in nested input.
@@ -611,7 +611,7 @@ Common Mistakes: Using `replace` or ad-hoc substring evaluation; letting operato
 Follow-Up Questions: How would unary minus or division be added without changing precedence? How would a state machine or explicit stack avoid recursion-depth limits?
 
 ### P212 - Maximum XOR of Two Array Values
-Status: Pending
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Both

@@ -652,7 +652,7 @@ Common Mistakes: Using comma splits that break values or lack escape framing; tr
 Follow-Up Questions: How would a level-order format differ? How should corrupted input be reported?
 
 ### P207 - Largest Rectangle in a Histogram
-Status: In Progress
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Both
@@ -667,7 +667,7 @@ Common Mistakes: Computing area only for an individual bar; forgetting width at 
 Follow-Up Questions: How does this relate to the maximal rectangle in a binary matrix? How can it be streamed with one pass?
 
 ### P208 - Trapping Rain Water in a 1D Elevation Map
-Status: In Progress
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Both
@@ -682,7 +682,7 @@ Common Mistakes: Adding water against the wrong boundary; processing equal bound
 Follow-Up Questions: How does the left/right precomputation variant differ? How would this extend to a 2D grid?
 
 ### P209 - Minimum Window Subsequence
-Status: In Progress
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Product
@@ -697,7 +697,7 @@ Common Mistakes: Replacing subsequence matching with substring matching; accepti
 Follow-Up Questions: How can the two-pass linear-state algorithm handle exact tie rules? How would `k` different patterns change the design?
 
 ### P210 - Minimum Number of Refueling Stops
-Status: In Progress
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Both
@@ -712,7 +712,7 @@ Common Mistakes: Stopping at the nearest station rather than considering later d
 Follow-Up Questions: How would a lower-fuel station alter the greedy choice? Could a dynamic program be required with capacity or route constraints?
 
 ### P213 - Longest Substring with at Least K Repeating Characters
-Status: Pending
+Status: Completed
 Java Version: 8
 Difficulty / Experience: Advanced (5-8 years)
 Company Type: Product

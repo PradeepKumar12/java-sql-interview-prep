@@ -19,6 +19,17 @@ public class P210_MinimumRefuelingStops {
         if (startFuel < 0) {
             return -1;
         }
+
+        int previousPosition = 0;
+        for (int index = 0; index < positions.length; index++) {
+            if (positions[index] < previousPosition
+                    || fuels[index] < 0
+                    || positions[index] > target) {
+                return -1;
+            }
+            previousPosition = positions[index];
+        }
+
         if (target == 0) {
             return 0;
         }
@@ -31,15 +42,8 @@ public class P210_MinimumRefuelingStops {
                         (first, second) -> Integer.compare(second, first));
         long reached = (long) startFuel;
         int stops = 0;
-        int previousPosition = 0;
 
         for (int index = 0; index < positions.length; index++) {
-            if (positions[index] < previousPosition || fuels[index] < 0
-                    || positions[index] > target) {
-                return -1;
-            }
-            previousPosition = positions[index];
-
             while (!availableFuel.isEmpty() && reached < positions[index]) {
                 reached += availableFuel.poll();
                 stops++;
@@ -64,14 +68,26 @@ public class P210_MinimumRefuelingStops {
         int[] positions = {10, 20, 30, 60};
         int[] fuels = {60, 30, 30, 40};
         if (minimumRefuelingStops(10, 100, positions, fuels) != 2
-                || minimumRefuelingStops(10, 10, positions, fuels) != 0
+                || minimumRefuelingStops(10, 10, positions, fuels) != -1
                 || minimumRefuelingStops(0, 1, new int[]{0}, new int[]{1}) != 1
                 || minimumRefuelingStops(1, 2, new int[]{}, new int[]{}) != -1
                 || minimumRefuelingStops(10, 100, null, fuels) != -1
                 || minimumRefuelingStops(10, 100,
                         new int[]{20, 10}, new int[]{1, 1}) != -1
                 || minimumRefuelingStops(10, 100,
-                        new int[]{10}, new int[]{-1}) != -1) {
+                        new int[]{10}, new int[]{-1}) != -1
+                || minimumRefuelingStops(10, 0,
+                        new int[]{-1}, new int[]{5}) != -1
+                || minimumRefuelingStops(10, 0,
+                        new int[]{10, 5}, new int[]{1, 1}) != -1
+                || minimumRefuelingStops(100, 100,
+                        new int[]{20, 10}, new int[]{1, 1}) != -1
+                || minimumRefuelingStops(100, 100,
+                        new int[]{10}, new int[]{-1}) != -1
+                || minimumRefuelingStops(10, 0,
+                        new int[]{}, new int[]{}) != 0
+                || minimumRefuelingStops(100, 50,
+                        new int[]{}, new int[]{}) != 0) {
             throw new AssertionError("Refueling validation mismatch");
         }
 
