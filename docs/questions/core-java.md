@@ -510,3 +510,133 @@ Question: A request path repeatedly discovers fields and invokes methods reflect
 Key Answer Points: Profile first; cache immutable metadata or method handles where appropriate; consider startup scanning, access failures, native-image constraints, and maintainability; keep invocation errors explicit.
 Common Mistakes: Claiming reflection is always prohibitively slow or assuming caching removes all costs.
 Follow-Up Questions: When can method handles provide a better fit?
+
+## Coding Questions
+
+### P025 - Build an Immutable Audit Bundle with Defensive Copies
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P025_ImmutableAuditBundle.java`
+Problem Statement: Implement an immutable Java 8 value class named `AuditBundle` that represents one immutable snapshot of an audit record. It must copy mutable input state on construction and copy mutable state on access so that later caller or getter-side mutations cannot change the bundle. The bundle has a non-null/non-blank audit identifier, a non-null `Map<String, String>` of metadata, and a non-null `byte[]` payload.
+Sample Input and Expected Output: Given identifier `"AUD-100"`, metadata `{"owner":"payments","region":"west"}`, and payload `{1,2,3}`, the bundle exposes those values. Mutating the input metadata, replacing/removing entries, mutating the input payload, and mutating a payload returned by a getter must not affect the bundle.
+Edge Cases: Null or blank identifier; null metadata or payload; mutable metadata values; mutation of an input map after construction; mutation of an accessor-returned payload; empty metadata and empty payload; duplicate key names.
+Expected Concepts: Immutability, final fields, defensive copies, immutable snapshots, `Collections.unmodifiableMap`, `equals`/`hashCode`/`toString` only if required by the public API.
+Expected Time / Space Complexity: O(n + m) construction and copying time for n metadata entries and m payload bytes; O(n + m) retained bundle size.
+Follow-Up Questions: Why is an unmodifiable wrapper alone insufficient for deep immutability? How should `equals` and `hashCode` treat byte arrays and maps?
+Key Answer Points: Copy all mutable components at the boundary, validate before publication, do not retain caller-owned arrays or maps, and copy mutable components again in accessors when mutability is intentionally exposed.
+
+### P026 - Trace Hierarchical Initialization and Polymorphic Dispatch
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P026_InitializationDispatchTrace.java`
+Problem Statement: Implement a Java 8 executable hierarchy that records the order of static initialization, superclass and subclass instance initializers, constructors, and one overridable instance-method call made by the superclass constructor. The implementation must make the constructor-dispatch hazard observable without requiring framework or reflection support. Expose a `List<String>` trace and ensure that creation of a new subclass instance appends the complete expected trace once.
+Sample Input and Expected Output: Given `new Child("child")`, the trace must begin with the parent static event, then parent instance initialization and parent constructor event, with the constructor-invoked overridable method producing the subclass runtime dispatch result while subclass instance fields have not necessarily been initialized. The subclass initialization and constructor events must follow.
+Edge Cases: Repeated instance creation; resettable versus cumulative trace semantics; explicit subclass constructor delegation; repeated static initialization of the hierarchy; a final or private override-like method?; superclass constructor calling a method overridden in the subclass.
+Expected Concepts: Class initialization, instance field initialization, constructor chaining, runtime polymorphic dispatch, field default values, constructor escape, avoiding overridable calls during construction.
+Expected Time / Space Complexity: O(n) to produce n trace entries; O(n) trace storage.
+Follow-Up Questions: Why can subclass field initializers be observed by a superclass constructor as default values? How would you redesign this hierarchy to avoid constructor dispatch? Where do static initializers run relative to instance initializers?
+Key Answer Points: Static initialization precedes instance construction; superclass construction completes before subclass construction; instance field initializers run in textual order as part of construction after `super(...)`; a superclass constructor dispatches overridden instance methods to the most-derived implementation, so the implementation must not depend on uninitialized subclass state.
+
+### P027 - Demonstrate Equals and HashCode with HashSet
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P027_CustomerIdentityHashSet.java`
+Problem Statement: Implement a Java 8 `CustomerIdentity` value class and a `HashSet<CustomerIdentity>` registry for unique customer records. Equality must use the normalized region and customer identifier, and `hashCode` must be consistent with `equals`. The implementation must add distinct objects with the same identity as duplicates, return membership for an equal object, and remove an identity that is not the originally inserted object instance.
+Sample Input and Expected Output: Region `"APAC"` with customer ID `" CUST-42 "` normalizes to the same identity as region `"APAC"` and customer ID `"CUST-42"`; the set size remains `1` after the second insertion, and an equal lookup object is found and removable.
+Edge Cases: Null and blank region or customer ID; whitespace-only values; case normalization policy; null lookup; different region with the same customer ID; equal objects with separate instances; mutation of equality fields after set insertion.
+Expected Concepts: `equals`/`hashCode` contract, normalization, `HashSet`, immutability of stored keys, symmetric and transitive equality.
+Expected Time / Space Complexity: O(1) average time for add, contains, and remove; O(n) memory for n identities.
+Follow-Up Questions: Why must equal objects have the same hash code? What happens if a set key changes after insertion? Should region/customer-ID comparison be case-insensitive and how is that policy tested?
+Key Answer Points: Include only stable equality-relevant fields, reject or normalize invalid input, implement symmetric class-based equality, generate the hash from the same normalized fields, and keep equality fields immutable while objects are stored.
+
+### P028 - Model Order State Transitions with an Enum
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P028_OrderStateMachine.java`
+Problem Statement: Implement an enum-based order-state machine with states `NEW`, `PAID`, `SHIPPED`, and `DELIVERED`, each with a stable external code and a state-specific description. The enum must support allowed transitions and per-state cancellation behavior, using enum fields, abstract or per-constant methods as appropriate. Implement an `Order` aggregate that changes state only for a valid transition and reports the stable code rather than an ordinal.
+Sample Input and Expected Output: `NEW.nextFrom("PAYMENT_CONFIRMED")` or the approved transition API moves to `PAID`; `PAID` cancels successfully; `SHIPPED` may be invalid for cancellation; `DELIVERED` has no outgoing transitions.
+Edge Cases: Unknown external code, null event or state, repeated `PAID` transition, invalid `NEW -> SHIPPED`, cancellation after shipment, case differences in external codes, terminal delivered state.
+Expected Concepts: Enum fields and methods, per-constant behavior, switch or enum dispatch, stable serialized codes, validation, state invariant enforcement.
+Expected Time / Space Complexity: O(1) transition lookup for a small finite state enum; O(1) state memory per order.
+Follow-Up Questions: Should unknown persisted codes map to a fallback state or fail explicitly? Why is ordinal unsafe for persistence? How would a dynamic tenant workflow differ from this enum?
+Key Answer Points: Make enum constants the complete finite state domain, use explicit codes and validate unknown input, centralize or encode permitted transitions, keep invalid transitions from mutating order state, and implement state-specific behavior without using ordinal values.
+
+### P029 - Implement a Validated Static Configuration Registry
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P029_ValidatedStaticConfiguration.java`
+Problem Statement: Implement a Java 8 static configuration component that lazily initializes a validated, immutable configuration registry from a map of string settings. The component must publish the configuration once, return defensive copies or immutable views, and reject null or malformed settings without leaving a partially initialized registry available.
+Sample Input and Expected Output: Given `{"timeout.seconds":"30","service.region":"APAC"}`, the registry exposes timeout `30`, region `"APAC"`, and a read-only settings view. A second initialization attempt or later call must return the same logical immutable snapshot.
+Edge Cases: Null settings map; missing required keys; blank values; timeout below or above the allowed range; unknown keys; duplicate normalized keys; concurrent first access; an initialization failure after one setting was read.
+Expected Concepts: Static initialization, lazy class-holder initialization, final fields, immutability, validation, safe publication, immutable snapshots, thread-safe first access.
+Expected Time / Space Complexity: O(n) for validation and copy of n settings during one initialization; O(1) average lookup after initialization.
+Follow-Up Questions: Which static initialization pattern gives lazy and thread-safe publication in Java 8? How does `final` affect publication safety? How would configuration reload differ from one-time initialization?
+Key Answer Points: Parse and validate all settings before constructing the public object, copy the input map, expose no mutable backing state, use class initialization for one-time thread-safe lazy publication, and surface invalid configuration explicitly rather than silently substituting defaults.
+
+### P030 - Implement a Polymorphic Payroll Model with an Abstract Base Class
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Basic (0-2 years)
+Company Type: Both
+Files: `src/java8/corejava/P030_PolymorphicPayrollModel.java`
+Problem Statement: Define a `Payable` interface and an abstract `Employee` base class with private, validated identity fields, a protected base constructor, and public read-only accessors. Implement salaried and hourly employees with distinct monthly-pay calculations, then calculate a payroll total through the `Payable` contract without checking concrete employee types. Use constructors to establish valid state and expose no mutable identity fields.
+Sample Input and Expected Output: A salaried employee earning `5000.00` per month and an hourly employee earning `80.00` for `40` hours produce a total monthly payroll of `8200.00`.
+Edge Cases: Null or blank employee identity; null employee entries or null payroll list; negative salary, hourly rate, or hours; zero pay and zero hours; decimal arithmetic must be exact and consistently scaled; distinct subclasses must be dispatched through the common contract.
+Expected Concepts: Interface contracts, abstract classes, inheritance, runtime polymorphism, encapsulation, constructor validation, access modifiers, `BigDecimal`.
+Expected Time / Space Complexity: O(n) time and O(1) auxiliary space for totaling n payable employees, excluding input storage.
+Follow-Up Questions: When would composition be preferable to another employee subtype? Which members should be `private`, `protected`, or `public`? How could a new compensation model be added without modifying payroll aggregation?
+
+### P120 - Serialize and Validate a Shipment Snapshot
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/corejava/P120_ShipmentSnapshotSerialization.java`
+Problem Statement: Implement a Java-serializable shipment snapshot with a stable `serialVersionUID`, a tracking identifier, and an ordered status history. Keep a derived latest-status cache `transient`; restore it after deserialization. Since deserialization does not run the ordinary constructor, validate the restored state in a private `readObject` hook and reject invalid state with `InvalidObjectException`. Demonstrate only a round trip through streams created by this program; do not design an API that accepts untrusted serialized bytes.
+Sample Input and Expected Output: A snapshot for `"SHIP-42"` with statuses `["CREATED", "IN_TRANSIT"]` survives a byte-array round trip with the same identifier and history, and its transient latest-status accessor returns `"IN_TRANSIT"` afterward.
+Edge Cases: Null or blank identifier, null history, or null/blank history entries are rejected; an empty history is allowed and returns `Optional.empty()` for latest status; defensive copying prevents later input-list changes from affecting the snapshot; corrupted restored state is rejected; round-trip preserves order.
+Expected Concepts: `Serializable`, `serialVersionUID`, `transient`, `ObjectOutputStream`/`ObjectInputStream`, `readObject`, constructor-bypassing deserialization, invariant validation, defensive copying.
+Expected Time / Space Complexity: O(n) time and space for n history entries during snapshot construction and serialization/deserialization.
+Follow-Up Questions: Why must deserialization re-establish invariants? What compatibility risk does changing serializable fields create? Why should native Java deserialization of untrusted data be avoided?
+
+### P121 - Compose a Report with Nested Builder Types
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Intermediate (2-5 years)
+Company Type: Both
+Files: `src/java8/corejava/P121_NestedReportBuilder.java`
+Problem Statement: Implement a report builder whose non-static inner `SectionBuilder` adds lines to its owning report builder, and whose static nested `Report` and `Section` types represent the completed result without retaining the builder. Support one open section at a time; `build()` must return a detached snapshot and seal the builder. Document and enforce the lifecycle of the outer builder and its inner section builder.
+Sample Input and Expected Output: Build report `"Weekly Operations"` with section `"Payments"` containing `"Processed: 120"`; the result exposes that report name, section, and line, while attempts to mutate the returned snapshot or reuse a sealed builder fail according to the documented contract.
+Edge Cases: Null or blank report/section names and lines are rejected; duplicate section names and adding a second section before closing the first are rejected; closing or building twice and building while a section remains open are rejected; an empty report and an empty section are allowed; caller mutation of returned collections must not alter the report.
+Expected Concepts: Non-static inner classes and their enclosing-instance association, static nested classes, encapsulation, builder lifecycle, defensive snapshots, immutable result APIs.
+Expected Time / Space Complexity: O(s + l) time and space to build and snapshot s sections containing l total lines.
+Follow-Up Questions: What retained references does a non-static inner builder have? Why should the completed `Report` be a static nested class? How could a long-lived section builder retain its owning builder?
+
+### P220 - Build an Annotation-Driven Command Registry with Reflection
+Status: Completed
+Java Version: 8
+Difficulty / Experience: Advanced (5-8 years)
+Company Type: Both
+Files: `src/java8/corejava/P220_AnnotatedCommandRegistry.java`
+Problem Statement: Define a runtime-retained method annotation that assigns a command name to handler methods. Build an immutable registry by inspecting supplied handler instances and their public methods. Accept only public instance methods with the documented signature (one non-null `String` argument and a `String` result), reject invalid signatures or duplicate command names during registration, and invoke a registered command without using `setAccessible(true)`. Convert reflection failures into a clear registry/command error while preserving the original handler exception as its cause.
+Sample Input and Expected Output: Register handlers for `"status"` and `"cancel"`; invoking `"status"` with `"SHIP-42"` returns that handler's status text, while invoking an unknown command reports an explicit unknown-command failure.
+Edge Cases: Null handler list or handler is rejected; no annotated public methods creates an empty registry; duplicate command names and blank names are rejected; private methods are not registered, while public static or wrong-signature annotated methods are rejected; inherited public handler methods are discoverable; null command or payload is rejected; handler exceptions are wrapped with the original cause; inaccessible declaring classes fail explicitly; the registry cannot be mutated after construction.
+Expected Concepts: Custom annotations, `@Retention(RUNTIME)`, `@Target(METHOD)`, reflection with `Class`/`Method`, signature and modifier validation, `Method.invoke`, `InvocationTargetException`, immutable registries, explicit error handling, avoiding unnecessary deep reflection.
+Expected Time / Space Complexity: O(h + m) registration time for h handlers and m inspected public methods; O(c) registry space for c registered commands; expected O(1) command lookup plus invocation cost.
+Follow-Up Questions: Why does an annotation have no behavior without a consumer? Why is runtime retention required here? How would you cache discovery metadata or replace reflection if profiling showed startup or invocation costs were material?
+
+## Core Java Coding Coverage Notes
+
+- **Already covered; no additional exercise added:** constructors and initialization order (`P026`), static initialization/publication (`P026`, `P029`), `final` and immutable state (`P025`, `P029`), `equals`/`hashCode` (`P025`, `P027`), and enum behavior (`P028`). Adding parallel programs would repeat existing practical coverage.
+- **Access modifiers:** `P030` uses private state, a protected base-class construction boundary, and public contracts. The remaining package-private and cross-package `protected` rules are compile-time accessibility rules already treated directly in the access-modifier theory questions; a separate runtime program would not provide distinct behavior.
+- **String pool and wrapper classes:** Existing theory questions cover interning, reference identity, boxing, cache caveats, and null unboxing. The existing immutable snapshot (`P025`), generic pair (`P021`), and positive-integer parser (`P022`) cover the adjacent practical behavior. A standalone exercise whose only purpose is to demonstrate `intern()` or implementation-dependent wrapper-cache identity would not be a useful distinct application, so these remain theory/output coverage rather than another coding problem.
